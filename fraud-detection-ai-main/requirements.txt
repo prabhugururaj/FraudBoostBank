@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+networkx
+langchain
+dotenv
+langgraph
+langchain_community
+langchain_openai
+pandas
+python-multipart

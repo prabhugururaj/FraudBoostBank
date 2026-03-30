@@ -1,0 +1,19 @@
+{
+  "email.first_seen_days": null,
+  "address.to_name": null,
+  "identity_risk_score": 498,
+  "email.valid": false,
+  "phone.carrier": null,
+  "ip.last_seen_days": 1,
+  "phone.email.first_seen_days": null,
+  "address.validity_level": "invalid",
+  "ip.risk": false,
+  "phone.valid": false,
+  "phone.country_code": null,
+  "phone.last_seen_days": null,
+  "ip.phone_distance": null,
+  "identity_network_score": 0.992,
+  "ip.address_distance": null,
+  "email.to_name": null,
+  "phone.line_type": null
+}

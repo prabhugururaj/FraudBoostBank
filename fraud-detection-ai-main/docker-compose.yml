@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  fraud_detection_agent:
+    build:
+      context: .
+      dockerfile: dockerfile
+    container_name: fraud_detection_agent
+    ports:
+      - "8200:8200"
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    command: uvicorn main:app --host 0.0.0.0 --port 8200 --reload 

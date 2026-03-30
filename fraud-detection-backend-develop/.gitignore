@@ -1,0 +1,8 @@
+.env
+postgres-data/
+
+.venv
+
+__pycache__/ 
+
+data

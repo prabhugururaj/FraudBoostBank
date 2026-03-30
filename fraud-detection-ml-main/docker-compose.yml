@@ -1,0 +1,20 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fraud-detection-api
+    restart: unless-stopped
+    ports:
+      - "${PORT}:${PORT}"  # Host port 8084 -> Container port 8000
+    volumes:
+      # - ./ml_models:/app/ml_models  # Mount only the ml_models directory
+      # - ./models:/app/models  # Mount the models directory for persistent storage
+      - ./:/app
+    environment:
+      - HOST=${HOST}
+      - PORT=${PORT}
+    env_file:
+      - .env  # Load environment variables from .env file
+    # working_dir: /app
+    command: uvicorn main:app --host ${HOST} --port ${PORT} --reload

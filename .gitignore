@@ -1,0 +1,28 @@
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# JavaScript
+node_modules/
+dist/
+dist-ssr/
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Common generated files
+coverage/
+htmlcov/
+*.log

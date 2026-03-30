@@ -1,0 +1,19 @@
+-f https://download.pytorch.org/whl/cpu
+torch
+pytorch-lightning
+fastapi
+uvicorn
+pydantic
+numpy
+pandas
+scikit-learn
+joblib
+catboost
+lightgbm
+xgboost
+geopy
+python-multipart
+python-dotenv
+shap
+requests
+APScheduler
