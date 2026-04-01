@@ -139,7 +139,9 @@ const NaturalLanguageRuleBuilder = ({
       const resp = await fetch(`${OLLAMA_API}/generate-rule`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: `[Domain: ${domain === "merchant" ? "Merchant Onboarding" : "Credit Card Transaction"}] ${prompt.trim()}` }),
+        body: JSON.stringify({
+          prompt: `[Domain: ${domain === "merchant" ? "Merchant Onboarding" : "Credit Card Transaction"}] ${prompt.trim()}`,
+        }),
       });
       const data = await resp.json();
       if (data.generated_rule) {
@@ -184,26 +186,28 @@ const NaturalLanguageRuleBuilder = ({
     const indent = "  ".repeat(depth);
     if (Array.isArray(params)) {
       if (params.length === 1) return formatConditions(params[0], depth);
-      return params.map((c: any) => formatConditions(c, depth + 1)).join(`\n${indent}AND\n`);
+      return params
+        .map((c: any) => formatConditions(c, depth + 1))
+        .join(`\n${indent}AND\n`);
     }
     if (params.AND) {
       return params.AND.map((c: any) => formatConditions(c, depth + 1)).join(
-        `\n${indent}AND\n`
+        `\n${indent}AND\n`,
       );
     }
     if (params.OR) {
       return params.OR.map((c: any) => formatConditions(c, depth + 1)).join(
-        `\n${indent}OR\n`
+        `\n${indent}OR\n`,
       );
     }
     const src =
       params.type === "models"
         ? `[Model: ${params.des || "ML"}] `
         : params.type === "third party"
-        ? `[API: ${params.des || "External"}] `
-        : params.type === "AI"
-        ? `[AI Agent] `
-        : "";
+          ? `[API: ${params.des || "External"}] `
+          : params.type === "AI"
+            ? `[AI Agent] `
+            : "";
     return `${indent}${src}${params.field} ${params.operator} ${params.value}`;
   };
 
@@ -253,15 +257,17 @@ const NaturalLanguageRuleBuilder = ({
 
             {/* Example prompts */}
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {(EXAMPLE_PROMPTS[domain] || EXAMPLE_PROMPTS.merchant).map((ex, i) => (
-                <button
-                  key={i}
-                  onClick={() => setPrompt(ex)}
-                  className="text-[11px] text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-full px-3 py-1 cursor-pointer transition-colors"
-                >
-                  {ex.length > 60 ? ex.slice(0, 57) + "..." : ex}
-                </button>
-              ))}
+              {(EXAMPLE_PROMPTS[domain] || EXAMPLE_PROMPTS.merchant).map(
+                (ex, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setPrompt(ex)}
+                    className="text-[11px] text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-full px-3 py-1 cursor-pointer transition-colors"
+                  >
+                    {ex.length > 60 ? ex.slice(0, 57) + "..." : ex}
+                  </button>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -282,8 +288,7 @@ const NaturalLanguageRuleBuilder = ({
                   {generatedRule.decisionFunctionName}
                 </div>
                 <div className="text-[11px] text-gray-400 mt-0.5">
-                  Aggregation:{" "}
-                  {generatedRule.aggregationField?.field || "—"} •
+                  Aggregation: {generatedRule.aggregationField?.field || "—"} •
                   ML Score:{" "}
                   {generatedRule.isUseMlScore ? "Enabled" : "Disabled"}
                 </div>
@@ -339,17 +344,25 @@ const CreateRule = () => {
     defaultValues,
   });
   const { data: models } = useFetch<Model[]>("/models");
-  const { data: apiColumns } =
-    useFetch<{ name: string; type: string }[]>("/clients");
+  useFetch<{ name: string; type: string }[]>("/clients");
 
   // Fetch ML models, API & MCP catalogs from extract service
   const [mlCatalog, setMlCatalog] = useState<MLModelDef[]>([]);
   const [apiCatalog, setApiCatalog] = useState<APIDef[]>([]);
   const [mcpCatalog, setMcpCatalog] = useState<MCPCatalogDef[]>([]);
   useEffect(() => {
-    fetch("http://localhost:8300/ml-models").then((r) => r.json()).then(setMlCatalog).catch(() => {});
-    fetch("http://localhost:8300/api-catalog").then((r) => r.json()).then(setApiCatalog).catch(() => {});
-    fetch("http://localhost:8300/mcp-catalog").then((r) => r.json()).then(setMcpCatalog).catch(() => {});
+    fetch("http://localhost:8300/ml-models")
+      .then((r) => r.json())
+      .then(setMlCatalog)
+      .catch(() => {});
+    fetch("http://localhost:8300/api-catalog")
+      .then((r) => r.json())
+      .then(setApiCatalog)
+      .catch(() => {});
+    fetch("http://localhost:8300/mcp-catalog")
+      .then((r) => r.json())
+      .then(setMcpCatalog)
+      .catch(() => {});
   }, []);
 
   const [page] = useState(1);
@@ -359,7 +372,7 @@ const CreateRule = () => {
     loading: loadingRule,
     refresh,
   } = useFetchList<Rule>(
-    `${API_URL.RULE}?pageNumber=${page}&pageSize=${pageSize}`
+    `${API_URL.RULE}?pageNumber=${page}&pageSize=${pageSize}`,
   );
 
   const navigate = useNavigate();
@@ -420,106 +433,6 @@ const CreateRule = () => {
 
   /* integration config panels moved to /integrations page */
 
-  const renderResponseFrom = (item: RuleParams, indexRule: number) => {
-    if (item.data.responseFrom === "model")
-      return (
-        <Select
-          value={item.data.responseFromValue}
-          onValueChange={(value) => {
-            updateAt(indexRule, {
-              ...item,
-              data: { ...item.data, responseFromValue: value },
-            });
-          }}
-        >
-          <SelectTrigger className="w-[300px] mt-4" value={`${item.data.responseFromValue}`}>
-            <SelectValue placeholder="Select Model" />
-          </SelectTrigger>
-          <SelectContent>
-            {mlCatalog
-              .filter((m) => m.domain === ruleDomain || m.domain === "both")
-              .map((m) => (
-                <SelectItem key={m.id} value={`${m.id}`}>
-                  <div className="flex items-center gap-2">
-                    <span>{m.name}</span>
-                    <span className="text-[10px] text-gray-400">{m.model_type}</span>
-                  </div>
-                </SelectItem>
-              ))}
-            {models?.map((m) => {
-              // Also show backend-registered models not in catalog
-              if (mlCatalog.some((c) => c.name === m.modelName)) return null;
-              return (
-                <SelectItem key={`be-${m.id}`} value={`${m.id}`}>
-                  {m.modelName}
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
-      );
-
-    if (item.data.responseFrom === "api")
-      return (
-        <Select
-          value={item.data.responseFromValue}
-          onValueChange={(value) => {
-            updateAt(indexRule, {
-              ...item,
-              data: { ...item.data, responseFromValue: value },
-            });
-          }}
-        >
-          <SelectTrigger className="w-[300px] mt-4" value={`${item.data.responseFromValue}`}>
-            <SelectValue placeholder="Select API" />
-          </SelectTrigger>
-          <SelectContent>
-            {apiCatalog
-              .filter((a) => a.domain === ruleDomain || a.domain === "both")
-              .map((a) => (
-                <SelectItem key={a.id} value={`${a.id}`}>
-                  <div className="flex items-center gap-2">
-                    <span>{a.name}</span>
-                    <span className="text-[10px] text-gray-400">{a.category}</span>
-                  </div>
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-      );
-
-    if (item.data.responseFrom === "mcp")
-      return (
-        <Select
-          value={item.data.responseFromValue}
-          onValueChange={(value) => {
-            updateAt(indexRule, {
-              ...item,
-              data: { ...item.data, responseFromValue: value },
-            });
-          }}
-        >
-          <SelectTrigger className="w-[300px] mt-4" value={`${item.data.responseFromValue}`}>
-            <SelectValue placeholder="Select MCP Server" />
-          </SelectTrigger>
-          <SelectContent>
-            {mcpCatalog
-              .filter((m) => m.domain === ruleDomain || m.domain === "both")
-              .map((m) => (
-                <SelectItem key={m.id} value={`${m.id}`}>
-                  <div className="flex items-center gap-2">
-                    <span>{m.name}</span>
-                    <span className="text-[10px] text-gray-400">{m.tools.filter(t => t.enabled).length} tools</span>
-                  </div>
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-      );
-
-    return <></>;
-  };
-
   const renderFeild = (
     item: RuleParams,
     rule: {
@@ -529,11 +442,18 @@ const CreateRule = () => {
       uid: string;
     },
     indexRule: number,
-    index: number
+    index: number,
   ) => {
     if (item.data.responseFrom === "model") {
-      const selectedModel = mlCatalog.find((m) => `${m.id}` === item.data.responseFromValue);
-      const outputFields = selectedModel ? Object.entries(selectedModel.output).map(([k, v]) => ({ name: k, desc: v.description })) : [];
+      const selectedModel = mlCatalog.find(
+        (m) => `${m.id}` === item.data.responseFromValue,
+      );
+      const outputFields = selectedModel
+        ? Object.entries(selectedModel.output).map(([k, v]) => ({
+            name: k,
+            desc: v.description,
+          }))
+        : [];
       return (
         <FormField
           control={form.control}
@@ -547,19 +467,32 @@ const CreateRule = () => {
                   onValueChange={(value) => {
                     updateAt(indexRule, {
                       ...item,
-                      data: { ...item.data, rules: item.data.rules.map((r) => r.uid === rule.uid ? { ...r, field: value } : r) },
+                      data: {
+                        ...item.data,
+                        rules: item.data.rules.map((r) =>
+                          r.uid === rule.uid ? { ...r, field: value } : r,
+                        ),
+                      },
                     });
                   }}
                 >
                   <SelectTrigger className="w-full" value={`${rule.field}`}>
-                    <SelectValue placeholder={selectedModel ? "Select Output Field" : "Select a model first"} />
+                    <SelectValue
+                      placeholder={
+                        selectedModel
+                          ? "Select Output Field"
+                          : "Select a model first"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {outputFields.map((f) => (
                       <SelectItem key={f.name} value={f.name}>
                         <div className="flex items-center gap-2">
                           <span className="font-mono">{f.name}</span>
-                          <span className="text-[10px] text-gray-400">{f.desc}</span>
+                          <span className="text-[10px] text-gray-400">
+                            {f.desc}
+                          </span>
                         </div>
                       </SelectItem>
                     ))}
@@ -573,7 +506,9 @@ const CreateRule = () => {
       );
     }
     if (item.data.responseFrom === "api") {
-      const selectedApi = apiCatalog.find((a) => `${a.id}` === item.data.responseFromValue);
+      const selectedApi = apiCatalog.find(
+        (a) => `${a.id}` === item.data.responseFromValue,
+      );
       const outputFields = selectedApi ? selectedApi.output_fields : [];
       return (
         <FormField
@@ -588,19 +523,32 @@ const CreateRule = () => {
                   onValueChange={(value) => {
                     updateAt(indexRule, {
                       ...item,
-                      data: { ...item.data, rules: item.data.rules.map((r) => r.uid === rule.uid ? { ...r, field: value } : r) },
+                      data: {
+                        ...item.data,
+                        rules: item.data.rules.map((r) =>
+                          r.uid === rule.uid ? { ...r, field: value } : r,
+                        ),
+                      },
                     });
                   }}
                 >
                   <SelectTrigger className="w-full" value={`${rule.field}`}>
-                    <SelectValue placeholder={selectedApi ? "Select Response Field" : "Select an API first"} />
+                    <SelectValue
+                      placeholder={
+                        selectedApi
+                          ? "Select Response Field"
+                          : "Select an API first"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {outputFields.map((f) => (
                       <SelectItem key={f.name} value={f.name}>
                         <div className="flex items-center gap-2">
                           <span className="font-mono">{f.name}</span>
-                          <span className="text-[10px] text-gray-400">{f.description}</span>
+                          <span className="text-[10px] text-gray-400">
+                            {f.description}
+                          </span>
                         </div>
                       </SelectItem>
                     ))}
@@ -616,8 +564,12 @@ const CreateRule = () => {
     // if (item.data.responseFrom === "ai") return <div>ai</div>;
     // if (item.data.responseFrom === "data") return <div>data</div>;
     if (item.data.responseFrom === "mcp") {
-      const selectedMcp = mcpCatalog.find((m) => `${m.id}` === item.data.responseFromValue);
-      const activeTools = selectedMcp ? selectedMcp.tools.filter(t => t.enabled) : [];
+      const selectedMcp = mcpCatalog.find(
+        (m) => `${m.id}` === item.data.responseFromValue,
+      );
+      const activeTools = selectedMcp
+        ? selectedMcp.tools.filter((t) => t.enabled)
+        : [];
       return (
         <FormField
           control={form.control}
@@ -631,19 +583,38 @@ const CreateRule = () => {
                   onValueChange={(value) => {
                     updateAt(indexRule, {
                       ...item,
-                      data: { ...item.data, rules: item.data.rules.map((r) => r.uid === rule.uid ? { ...r, field: value, des: selectedMcp?.name || "" } : r) },
+                      data: {
+                        ...item.data,
+                        rules: item.data.rules.map((r) =>
+                          r.uid === rule.uid
+                            ? {
+                                ...r,
+                                field: value,
+                                des: selectedMcp?.name || "",
+                              }
+                            : r,
+                        ),
+                      },
                     });
                   }}
                 >
                   <SelectTrigger className="w-full" value={`${rule.field}`}>
-                    <SelectValue placeholder={selectedMcp ? "Select Tool" : "Select an MCP server first"} />
+                    <SelectValue
+                      placeholder={
+                        selectedMcp
+                          ? "Select Tool"
+                          : "Select an MCP server first"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {activeTools.map((t) => (
                       <SelectItem key={t.name} value={t.name}>
                         <div className="flex items-center gap-2">
                           <span className="font-mono">{t.name}</span>
-                          <span className="text-[10px] text-gray-400">{t.description.slice(0, 50)}</span>
+                          <span className="text-[10px] text-gray-400">
+                            {t.description.slice(0, 50)}
+                          </span>
                         </div>
                       </SelectItem>
                     ))}
@@ -678,7 +649,7 @@ const CreateRule = () => {
                                 ...r,
                                 field: value,
                               }
-                            : r
+                            : r,
                         ),
                       },
                     });
@@ -714,7 +685,7 @@ const CreateRule = () => {
       uid: string;
     },
     indexRule: number,
-    index: number
+    index: number,
   ) => {
     if (item.data.responseFrom === "aiAgent") {
       return <></>;
@@ -743,7 +714,7 @@ const CreateRule = () => {
                                 ...r,
                                 operator: value,
                               }
-                            : r
+                            : r,
                         ),
                       },
                     });
@@ -788,7 +759,7 @@ const CreateRule = () => {
                               ...r,
                               operator: value,
                             }
-                          : r
+                          : r,
                       ),
                     },
                   });
@@ -822,7 +793,7 @@ const CreateRule = () => {
       uid: string;
     },
     indexRule: number,
-    index: number
+    index: number,
   ) => {
     if (item.data.responseFrom === "aiAgent") {
       return (
@@ -841,7 +812,7 @@ const CreateRule = () => {
                       data: {
                         ...item.data,
                         rules: item.data.rules.map((r) =>
-                          r.uid === rule.uid ? { ...r, value: checked } : r
+                          r.uid === rule.uid ? { ...r, value: checked } : r,
                         ),
                       },
                     });
@@ -880,23 +851,23 @@ const CreateRule = () => {
                                 item.data.responseFrom === "model"
                                   ? "models"
                                   : item.data.responseFrom === "api"
-                                  ? "third party"
-                                  : item.data.responseFrom === "mcp"
-                                  ? "mcp"
-                                  : item.data.responseFrom === "ai"
-                                  ? "AI"
-                                  : item.data.responseFrom === "data"
-                                  ? "data"
-                                  : "column",
+                                    ? "third party"
+                                    : item.data.responseFrom === "mcp"
+                                      ? "mcp"
+                                      : item.data.responseFrom === "ai"
+                                        ? "AI"
+                                        : item.data.responseFrom === "data"
+                                          ? "data"
+                                          : "column",
                               model_id: item.data.responseFromValue || "",
                               des: item.data.responseFromValue
                                 ? models?.find(
                                     (m) =>
-                                      +m.id === +item.data.responseFromValue
+                                      +m.id === +item.data.responseFromValue,
                                   )?.modelName || ""
                                 : "",
                             }
-                          : r
+                          : r,
                       ),
                     },
                   });
@@ -937,22 +908,51 @@ const CreateRule = () => {
         <CardHeader className="pb-0">
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">Connected Integrations</CardTitle>
-            <div className="text-sm text-primary font-medium hover:underline">Manage Integrations →</div>
+            <div className="text-sm text-primary font-medium hover:underline">
+              Manage Integrations →
+            </div>
           </div>
         </CardHeader>
         <CardContent className="pt-3">
           <div className="grid grid-cols-4 gap-3">
             {[
-              { icon: ModelIcon, label: "Models", count: "2 models", desc: "XGBoost, Neural Network" },
-              { icon: ApiIcon, label: "APIs", count: "6 APIs", desc: "SSM, MyKad, CTOS, MaxMind, Socure, Dow Jones" },
-              { icon: McpIcon, label: "MCP Servers", count: "4 servers", desc: "Web Search, Sanctions, Doc Verify, Txn Intel" },
-              { icon: DataIcon, label: "Data Sources", count: "—", desc: "Configure data connections" },
+              {
+                icon: ModelIcon,
+                label: "Models",
+                count: "2 models",
+                desc: "XGBoost, Neural Network",
+              },
+              {
+                icon: ApiIcon,
+                label: "APIs",
+                count: "6 APIs",
+                desc: "SSM, MyKad, CTOS, MaxMind, Socure, Dow Jones",
+              },
+              {
+                icon: McpIcon,
+                label: "MCP Servers",
+                count: "4 servers",
+                desc: "Web Search, Sanctions, Doc Verify, Txn Intel",
+              },
+              {
+                icon: DataIcon,
+                label: "Data Sources",
+                count: "—",
+                desc: "Configure data connections",
+              },
             ].map((item) => (
-              <div key={item.label} className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/50 p-3">
+              <div
+                key={item.label}
+                className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/50 p-3"
+              >
                 <img src={item.icon} alt="" className="w-8 h-8 shrink-0" />
                 <div>
-                  <div className="text-sm font-semibold text-gray-800">{item.count}</div>
-                  <div className="text-[10px] text-gray-400 leading-tight">{item.desc}</div>
+                  <div className="text-sm font-semibold text-gray-800">
+                    {item.count}
+                  </div>
+                  <div className="text-[10px] text-gray-400 leading-tight">
+                    {item.desc}
+                  </div>
                 </div>
               </div>
             ))}
@@ -966,13 +966,19 @@ const CreateRule = () => {
             <div>
               <CardTitle>Rule Builder</CardTitle>
               <div className="text-sm text-gray-500 mt-1">
-                Create custom rules based on the response from your integrations.
+                Create custom rules based on the response from your
+                integrations.
               </div>
             </div>
           </div>
           {/* Domain Tabs */}
           <div className="flex gap-2 mt-4">
-            {(Object.entries(DOMAIN_CONFIG) as [RuleDomain, typeof DOMAIN_CONFIG["transaction"]][]).map(([key, cfg]) => (
+            {(
+              Object.entries(DOMAIN_CONFIG) as [
+                RuleDomain,
+                (typeof DOMAIN_CONFIG)["transaction"],
+              ][]
+            ).map(([key, cfg]) => (
               <button
                 key={key}
                 onClick={() => setRuleDomain(key)}
@@ -985,7 +991,9 @@ const CreateRule = () => {
                 <span>{cfg.icon}</span>
                 <div className="text-left">
                   <div className="leading-tight">{cfg.label}</div>
-                  <div className={`text-[10px] leading-tight mt-0.5 ${ruleDomain === key ? "text-white/70" : "text-gray-400"}`}>
+                  <div
+                    className={`text-[10px] leading-tight mt-0.5 ${ruleDomain === key ? "text-white/70" : "text-gray-400"}`}
+                  >
                     {cfg.description}
                   </div>
                 </div>
@@ -995,9 +1003,17 @@ const CreateRule = () => {
           {/* Domain schema info */}
           <div className="mt-3 flex gap-4 text-[11px] text-gray-400">
             <span>📋 {domainCfg.columns.length} input fields</span>
-            <span>🤖 {domainCfg.models.length} model(s): {domainCfg.models.join(", ")}</span>
-            <span>🌐 {domainCfg.apis.length} API(s): {domainCfg.apis.join(", ")}</span>
-            <span>🔌 {domainCfg.mcpTools.length} MCP tool(s): {domainCfg.mcpTools.join(", ")}</span>
+            <span>
+              🤖 {domainCfg.models.length} model(s):{" "}
+              {domainCfg.models.join(", ")}
+            </span>
+            <span>
+              🌐 {domainCfg.apis.length} API(s): {domainCfg.apis.join(", ")}
+            </span>
+            <span>
+              🔌 {domainCfg.mcpTools.length} MCP tool(s):{" "}
+              {domainCfg.mcpTools.join(", ")}
+            </span>
           </div>
         </CardHeader>
         <CardContent className="pt-0">
@@ -1005,167 +1021,384 @@ const CreateRule = () => {
             <form onSubmit={(e) => e.preventDefault()}>
               {/* ── Row 1: Name + Aggregation ── */}
               <div className="grid grid-cols-[2fr_1fr_1fr] gap-4 mb-5">
-                <FormField control={form.control} name="ruleName" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs text-gray-500 font-medium">Rule Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="eg., High-Risk Transaction" {...field} value={ruleName} onChange={(e) => { setRuleNameError(""); setRuleName(e.target.value); }} className="h-10" />
-                    </FormControl>
-                    <FormMessage>{ruleNameError}</FormMessage>
-                  </FormItem>
-                )} />
+                <FormField
+                  control={form.control}
+                  name="ruleName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs text-gray-500 font-medium">
+                        Rule Name
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="eg., High-Risk Transaction"
+                          {...field}
+                          value={ruleName}
+                          onChange={(e) => {
+                            setRuleNameError("");
+                            setRuleName(e.target.value);
+                          }}
+                          className="h-10"
+                        />
+                      </FormControl>
+                      <FormMessage>{ruleNameError}</FormMessage>
+                    </FormItem>
+                  )}
+                />
                 <FormItem>
-                  <FormLabel className="text-xs text-gray-500 font-medium">Group By Field</FormLabel>
-                  <Select value={aggregationField.field} onValueChange={(v) => { setAggregationFieldError(""); setAggregationField({ ...aggregationField, field: v }); }}>
-                    <SelectTrigger className="h-10"><SelectValue placeholder="Select Field" /></SelectTrigger>
-                    <SelectContent>{domainCfg.columns?.map((c) => <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>)}</SelectContent>
+                  <FormLabel className="text-xs text-gray-500 font-medium">
+                    Group By Field
+                  </FormLabel>
+                  <Select
+                    value={aggregationField.field}
+                    onValueChange={(v) => {
+                      setAggregationFieldError("");
+                      setAggregationField({ ...aggregationField, field: v });
+                    }}
+                  >
+                    <SelectTrigger className="h-10">
+                      <SelectValue placeholder="Select Field" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {domainCfg.columns?.map((c) => (
+                        <SelectItem key={c.name} value={c.name}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
                   </Select>
                   <FormMessage>{aggregationFieldError}</FormMessage>
                 </FormItem>
                 <FormItem>
-                  <FormLabel className="text-xs text-gray-500 font-medium">Group By Value</FormLabel>
-                  <Input placeholder="eg., cc_num" value={aggregationField.value} onChange={(e) => { setAggregationFieldError(""); setAggregationField({ ...aggregationField, value: e.target.value }); }} className="h-10" />
+                  <FormLabel className="text-xs text-gray-500 font-medium">
+                    Group By Value
+                  </FormLabel>
+                  <Input
+                    placeholder="eg., cc_num"
+                    value={aggregationField.value}
+                    onChange={(e) => {
+                      setAggregationFieldError("");
+                      setAggregationField({
+                        ...aggregationField,
+                        value: e.target.value,
+                      });
+                    }}
+                    className="h-10"
+                  />
                 </FormItem>
               </div>
 
               {/* ── Row 2: ML toggle ── */}
               <div className="flex items-center gap-3 mb-6 text-sm">
-                <Switch checked={isUseModel} onCheckedChange={setIsUseModel} id="use-model" />
-                <Label htmlFor="use-model" className="text-gray-600 cursor-pointer">Enable ML Model Scoring</Label>
+                <Switch
+                  checked={isUseModel}
+                  onCheckedChange={setIsUseModel}
+                  id="use-model"
+                />
+                <Label
+                  htmlFor="use-model"
+                  className="text-gray-600 cursor-pointer"
+                >
+                  Enable ML Model Scoring
+                </Label>
               </div>
 
               {/* ── Conditions ── */}
               <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-                  <div className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Conditions</div>
-                  <div className="text-[10px] text-gray-400">Each row can use a different source. Connect with AND/OR.</div>
+                  <div className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+                    Conditions
+                  </div>
+                  <div className="text-[10px] text-gray-400">
+                    Each row can use a different source. Connect with AND/OR.
+                  </div>
                 </div>
                 <div className="p-4 space-y-0">
-                {ruleParams.map((item, indexRule) => {
-                  const rule = item.data.rules[0] || { field: "", value: "", operator: "", uid: generateUID(), type: "column" };
-                  const sourceType = item.data.responseFrom || "inputPayload";
-                  const SOURCE_OPTS = [
-                    { value: "inputPayload", label: "📋 Input", type: "column" },
-                    { value: "model", label: "🤖 Model", type: "models" },
-                    { value: "api", label: "🌐 API", type: "third party" },
-                    { value: "mcp", label: "🔌 MCP", type: "mcp" },
-                    { value: "aiAgent", label: "🧠 AI Agent", type: "AI" },
-                  ];
-
-                  const handleSourceChange = (newSource: string) => {
-                    const srcDef = SOURCE_OPTS.find(s => s.value === newSource);
-                    updateAt(indexRule, {
-                      ...item,
-                      data: {
-                        ...item.data,
-                        responseFrom: newSource,
-                        responseFromValue: "",
-                        rules: newSource === "aiAgent"
-                          ? [{ field: "AI_agent", value: false, operator: "IS", uid: rule.uid, type: "AI" }]
-                          : [{ ...rule, field: "", value: "", operator: "", type: srcDef?.type || "column", model_id: undefined, des: undefined }],
+                  {ruleParams.map((item, indexRule) => {
+                    const rule = item.data.rules[0] || {
+                      field: "",
+                      value: "",
+                      operator: "",
+                      uid: generateUID(),
+                      type: "column",
+                    };
+                    const sourceType = item.data.responseFrom || "inputPayload";
+                    const SOURCE_OPTS = [
+                      {
+                        value: "inputPayload",
+                        label: "📋 Input",
+                        type: "column",
                       },
-                    });
-                  };
+                      { value: "model", label: "🤖 Model", type: "models" },
+                      { value: "api", label: "🌐 API", type: "third party" },
+                      { value: "mcp", label: "🔌 MCP", type: "mcp" },
+                      { value: "aiAgent", label: "🧠 AI Agent", type: "AI" },
+                    ];
 
-                  return (
-                  <div key={item.uid}>
-                    {indexRule > 0 && (
-                      <div className="flex justify-center py-2">
-                        <Select value={item.nextCondition || ruleParams[indexRule - 1]?.nextCondition || "AND"} onValueChange={(v) => {
-                          if (indexRule > 0) updateAt(indexRule - 1, { ...ruleParams[indexRule - 1], nextCondition: v });
-                        }}>
-                          <SelectTrigger className="w-[80px] h-7 text-[10px] font-bold bg-primary/10 text-primary border-primary/20 justify-center">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="AND">AND</SelectItem>
-                            <SelectItem value="OR">OR</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                    <div className="rounded-lg border border-gray-100 bg-gray-50/30 p-3">
-                      <div className="flex items-end gap-2">
-                        {/* Source selector */}
-                        <div className="w-[120px] shrink-0">
-                          <div className="text-[10px] text-gray-400 font-medium mb-1">Source</div>
-                          <Select value={sourceType} onValueChange={handleSourceChange}>
-                            <SelectTrigger className="h-9 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {SOURCE_OPTS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                    const handleSourceChange = (newSource: string) => {
+                      const srcDef = SOURCE_OPTS.find(
+                        (s) => s.value === newSource,
+                      );
+                      updateAt(indexRule, {
+                        ...item,
+                        data: {
+                          ...item.data,
+                          responseFrom: newSource,
+                          responseFromValue: "",
+                          rules:
+                            newSource === "aiAgent"
+                              ? [
+                                  {
+                                    field: "AI_agent",
+                                    value: false,
+                                    operator: "IS",
+                                    uid: rule.uid,
+                                    type: "AI",
+                                  },
+                                ]
+                              : [
+                                  {
+                                    ...rule,
+                                    field: "",
+                                    value: "",
+                                    operator: "",
+                                    type: srcDef?.type || "column",
+                                    model_id: undefined,
+                                    des: undefined,
+                                  },
+                                ],
+                        },
+                      });
+                    };
 
-                        {/* Sub-source (model/API/MCP picker) */}
-                        {(sourceType === "model" || sourceType === "api" || sourceType === "mcp") && (
-                          <div className="w-[180px] shrink-0">
-                            <div className="text-[10px] text-gray-400 font-medium mb-1">
-                              {sourceType === "model" ? "Model" : sourceType === "api" ? "API" : "MCP Server"}
-                            </div>
-                            {sourceType === "model" ? (
-                              <Select value={item.data.responseFromValue} onValueChange={(v) => updateAt(indexRule, { ...item, data: { ...item.data, responseFromValue: v } })}>
-                                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                  {mlCatalog.filter(m => m.domain === ruleDomain || m.domain === "both").map(m => (
-                                    <SelectItem key={m.id} value={`${m.id}`}>{m.name}</SelectItem>
-                                  ))}
-                                  {models?.filter(m => !mlCatalog.some(c => c.name === m.modelName)).map(m => (
-                                    <SelectItem key={`be-${m.id}`} value={`${m.id}`}>{m.modelName}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            ) : sourceType === "api" ? (
-                              <Select value={item.data.responseFromValue} onValueChange={(v) => updateAt(indexRule, { ...item, data: { ...item.data, responseFromValue: v } })}>
-                                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                  {apiCatalog.filter(a => a.domain === ruleDomain || a.domain === "both").map(a => (
-                                    <SelectItem key={a.id} value={`${a.id}`}>{a.name}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            ) : (
-                              <Select value={item.data.responseFromValue} onValueChange={(v) => updateAt(indexRule, { ...item, data: { ...item.data, responseFromValue: v } })}>
-                                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                  {mcpCatalog.filter(m => m.domain === ruleDomain || m.domain === "both").map(m => (
-                                    <SelectItem key={m.id} value={`${m.id}`}>{m.name}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            )}
+                    return (
+                      <div key={item.uid}>
+                        {indexRule > 0 && (
+                          <div className="flex justify-center py-2">
+                            <Select
+                              value={
+                                item.nextCondition ||
+                                ruleParams[indexRule - 1]?.nextCondition ||
+                                "AND"
+                              }
+                              onValueChange={(v) => {
+                                if (indexRule > 0)
+                                  updateAt(indexRule - 1, {
+                                    ...ruleParams[indexRule - 1],
+                                    nextCondition: v,
+                                  });
+                              }}
+                            >
+                              <SelectTrigger className="w-[80px] h-7 text-[10px] font-bold bg-primary/10 text-primary border-primary/20 justify-center">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="AND">AND</SelectItem>
+                                <SelectItem value="OR">OR</SelectItem>
+                              </SelectContent>
+                            </Select>
                           </div>
                         )}
+                        <div className="rounded-lg border border-gray-100 bg-gray-50/30 p-3">
+                          <div className="flex items-end gap-2">
+                            {/* Source selector */}
+                            <div className="w-[120px] shrink-0">
+                              <div className="text-[10px] text-gray-400 font-medium mb-1">
+                                Source
+                              </div>
+                              <Select
+                                value={sourceType}
+                                onValueChange={handleSourceChange}
+                              >
+                                <SelectTrigger className="h-9 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {SOURCE_OPTS.map((s) => (
+                                    <SelectItem key={s.value} value={s.value}>
+                                      {s.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
 
-                        {/* Field / Comparator / Value */}
-                        <div className="flex-1">{renderFeild(item, rule, indexRule, 0)}</div>
-                        <div className="w-[140px]">{renderComparator(item, rule, indexRule, 0)}</div>
-                        <div className="flex-1">{renderValue(item, rule, indexRule, 0)}</div>
+                            {/* Sub-source (model/API/MCP picker) */}
+                            {(sourceType === "model" ||
+                              sourceType === "api" ||
+                              sourceType === "mcp") && (
+                              <div className="w-[180px] shrink-0">
+                                <div className="text-[10px] text-gray-400 font-medium mb-1">
+                                  {sourceType === "model"
+                                    ? "Model"
+                                    : sourceType === "api"
+                                      ? "API"
+                                      : "MCP Server"}
+                                </div>
+                                {sourceType === "model" ? (
+                                  <Select
+                                    value={item.data.responseFromValue}
+                                    onValueChange={(v) =>
+                                      updateAt(indexRule, {
+                                        ...item,
+                                        data: {
+                                          ...item.data,
+                                          responseFromValue: v,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <SelectTrigger className="h-9 text-xs">
+                                      <SelectValue placeholder="Select..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {mlCatalog
+                                        .filter(
+                                          (m) =>
+                                            m.domain === ruleDomain ||
+                                            m.domain === "both",
+                                        )
+                                        .map((m) => (
+                                          <SelectItem
+                                            key={m.id}
+                                            value={`${m.id}`}
+                                          >
+                                            {m.name}
+                                          </SelectItem>
+                                        ))}
+                                      {models
+                                        ?.filter(
+                                          (m) =>
+                                            !mlCatalog.some(
+                                              (c) => c.name === m.modelName,
+                                            ),
+                                        )
+                                        .map((m) => (
+                                          <SelectItem
+                                            key={`be-${m.id}`}
+                                            value={`${m.id}`}
+                                          >
+                                            {m.modelName}
+                                          </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                  </Select>
+                                ) : sourceType === "api" ? (
+                                  <Select
+                                    value={item.data.responseFromValue}
+                                    onValueChange={(v) =>
+                                      updateAt(indexRule, {
+                                        ...item,
+                                        data: {
+                                          ...item.data,
+                                          responseFromValue: v,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <SelectTrigger className="h-9 text-xs">
+                                      <SelectValue placeholder="Select..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {apiCatalog
+                                        .filter(
+                                          (a) =>
+                                            a.domain === ruleDomain ||
+                                            a.domain === "both",
+                                        )
+                                        .map((a) => (
+                                          <SelectItem
+                                            key={a.id}
+                                            value={`${a.id}`}
+                                          >
+                                            {a.name}
+                                          </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                  </Select>
+                                ) : (
+                                  <Select
+                                    value={item.data.responseFromValue}
+                                    onValueChange={(v) =>
+                                      updateAt(indexRule, {
+                                        ...item,
+                                        data: {
+                                          ...item.data,
+                                          responseFromValue: v,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <SelectTrigger className="h-9 text-xs">
+                                      <SelectValue placeholder="Select..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {mcpCatalog
+                                        .filter(
+                                          (m) =>
+                                            m.domain === ruleDomain ||
+                                            m.domain === "both",
+                                        )
+                                        .map((m) => (
+                                          <SelectItem
+                                            key={m.id}
+                                            value={`${m.id}`}
+                                          >
+                                            {m.name}
+                                          </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                  </Select>
+                                )}
+                              </div>
+                            )}
 
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0 mb-1" disabled={ruleParams.length <= 1}
-                          onClick={() => removeAt(indexRule)}>
-                          <Trash2 className="w-3.5 h-3.5 text-gray-400" />
-                        </Button>
+                            {/* Field / Comparator / Value */}
+                            <div className="flex-1">
+                              {renderFeild(item, rule, indexRule, 0)}
+                            </div>
+                            <div className="w-[140px]">
+                              {renderComparator(item, rule, indexRule, 0)}
+                            </div>
+                            <div className="flex-1">
+                              {renderValue(item, rule, indexRule, 0)}
+                            </div>
+
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 shrink-0 mb-1"
+                              disabled={ruleParams.length <= 1}
+                              onClick={() => removeAt(indexRule)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-gray-400" />
+                            </Button>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  );
-                })}
+                    );
+                  })}
 
-                <Button variant="ghost" size="sm" className="mt-3 text-xs text-gray-500 hover:text-primary"
-                  onClick={() => push({ ...DEFAULT_RULE_PARAMS, uid: generateUID() })}
-                  disabled={loading}>
-                  <Plus className="w-3.5 h-3.5 mr-1" /> Add Condition
-                </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-3 text-xs text-gray-500 hover:text-primary"
+                    onClick={() =>
+                      push({ ...DEFAULT_RULE_PARAMS, uid: generateUID() })
+                    }
+                    disabled={loading}
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" /> Add Condition
+                  </Button>
                 </div>
               </div>
               {/* ── Actions ── */}
               <div className="flex items-center gap-3 mt-5 pt-5 border-t border-gray-100">
                 <div className="flex-1" />
                 <Button onClick={handleAddRule} disabled={loading}>
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                  ) : null}
                   Save Rule
                 </Button>
               </div>
@@ -1207,11 +1440,11 @@ const schema = z.object({
             value: z.string().optional(),
             operator: z.string().optional(),
             uid: z.string().optional(),
-          })
+          }),
         ),
       }),
       nextCondition: z.string().optional(),
-    })
+    }),
   ),
 });
 
@@ -1250,19 +1483,42 @@ const defaultValues = {
 };
 
 interface MLModelDef {
-  id: number; name: string; domain: string; model_type: string; description: string;
-  endpoint: string; version: string; accuracy: string;
-  input_features: { name: string; type: string; description: string; example: string }[];
+  id: number;
+  name: string;
+  domain: string;
+  model_type: string;
+  description: string;
+  endpoint: string;
+  version: string;
+  accuracy: string;
+  input_features: {
+    name: string;
+    type: string;
+    description: string;
+    example: string;
+  }[];
   output: Record<string, { type: string; description: string }>;
 }
 
 interface MCPCatalogDef {
-  id: number; name: string; provider: string; transport: string; url: string;
-  domain: string; description: string; status: string;
-  tools: { name: string; description: string; input: string; output: string; enabled: boolean }[];
+  id: number;
+  name: string;
+  provider: string;
+  transport: string;
+  url: string;
+  domain: string;
+  description: string;
+  status: string;
+  tools: {
+    name: string;
+    description: string;
+    input: string;
+    output: string;
+    enabled: boolean;
+  }[];
 }
 
-const ConfigModel = ({
+export const ConfigModel = ({
   setSelectedConfig,
 }: {
   setSelectedConfig: (config: string) => void;
@@ -1322,20 +1578,30 @@ const ConfigModel = ({
         </Button>
       </div>
 
-      <div className="text-2xl font-bold text-primary mb-1">Available Models</div>
+      <div className="text-2xl font-bold text-primary mb-1">
+        Available Models
+      </div>
       <div className="text-sm text-gray-500 mb-6">
-        Models registered for fraud detection. Click a model to see input features your API needs to provide.
+        Models registered for fraud detection. Click a model to see input
+        features your API needs to provide.
       </div>
 
       {loadingModels ? (
-        <div className="text-center py-12 text-gray-400"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
+        <div className="text-center py-12 text-gray-400">
+          <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+        </div>
       ) : (
         <div className="space-y-4">
           {models.map((m) => (
-            <Card key={m.id} className={`transition-all ${expandedModel === m.id ? "border-primary/40 shadow-md" : ""}`}>
+            <Card
+              key={m.id}
+              className={`transition-all ${expandedModel === m.id ? "border-primary/40 shadow-md" : ""}`}
+            >
               <CardHeader
                 className="cursor-pointer"
-                onClick={() => setExpandedModel(expandedModel === m.id ? null : m.id)}
+                onClick={() =>
+                  setExpandedModel(expandedModel === m.id ? null : m.id)
+                }
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -1344,17 +1610,25 @@ const ConfigModel = ({
                     </div>
                     <div>
                       <CardTitle className="text-base">{m.name}</CardTitle>
-                      <div className="text-xs text-gray-500 mt-0.5">{m.description}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {m.description}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-semibold rounded-full px-2.5 py-0.5 bg-gray-100 text-gray-700">
                       {m.model_type || "ML"}
                     </span>
-                    <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${domainBadge(m.domain)}`}>
-                      {m.domain === "transaction" ? "💳 Transaction" : "🏢 Merchant"}
+                    <span
+                      className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${domainBadge(m.domain)}`}
+                    >
+                      {m.domain === "transaction"
+                        ? "💳 Transaction"
+                        : "🏢 Merchant"}
                     </span>
-                    <span className="text-[10px] text-gray-400">v{m.version}</span>
+                    <span className="text-[10px] text-gray-400">
+                      v{m.version}
+                    </span>
                     <span className="text-[10px] font-medium text-green-600 bg-green-50 rounded-full px-2 py-0.5">
                       {m.accuracy} accuracy
                     </span>
@@ -1382,11 +1656,20 @@ const ConfigModel = ({
                       </div>
                       <div className="divide-y divide-gray-50 max-h-[320px] overflow-y-auto">
                         {m.input_features.map((f, i) => (
-                          <div key={i} className="grid grid-cols-[1fr_80px_2fr_1fr] gap-0 px-3 py-1.5 text-xs">
-                            <span className="font-mono font-medium text-primary">{f.name}</span>
+                          <div
+                            key={i}
+                            className="grid grid-cols-[1fr_80px_2fr_1fr] gap-0 px-3 py-1.5 text-xs"
+                          >
+                            <span className="font-mono font-medium text-primary">
+                              {f.name}
+                            </span>
                             <span className="text-gray-400">{f.type}</span>
-                            <span className="text-gray-600">{f.description}</span>
-                            <span className="text-gray-400 font-mono text-[11px]">{f.example}</span>
+                            <span className="text-gray-600">
+                              {f.description}
+                            </span>
+                            <span className="text-gray-400 font-mono text-[11px]">
+                              {f.example}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -1401,10 +1684,19 @@ const ConfigModel = ({
                     <div className="border border-gray-200 rounded-lg overflow-hidden">
                       <div className="divide-y divide-gray-50">
                         {Object.entries(m.output).map(([key, val]) => (
-                          <div key={key} className="px-3 py-1.5 flex items-center gap-3 text-xs">
-                            <span className="font-mono font-medium text-primary w-[30%]">{key}</span>
-                            <span className="text-gray-400 w-[15%]">{val.type}</span>
-                            <span className="text-gray-600 flex-1">{val.description}</span>
+                          <div
+                            key={key}
+                            className="px-3 py-1.5 flex items-center gap-3 text-xs"
+                          >
+                            <span className="font-mono font-medium text-primary w-[30%]">
+                              {key}
+                            </span>
+                            <span className="text-gray-400 w-[15%]">
+                              {val.type}
+                            </span>
+                            <span className="text-gray-600 flex-1">
+                              {val.description}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -1420,7 +1712,11 @@ const ConfigModel = ({
       {/* Add new model */}
       <div className="mt-6">
         {!showAddForm ? (
-          <Button variant="outline" onClick={() => setShowAddForm(true)} className="w-full">
+          <Button
+            variant="outline"
+            onClick={() => setShowAddForm(true)}
+            className="w-full"
+          >
             <Plus className="w-4 h-4 mr-2" /> Register New Model
           </Button>
         ) : (
@@ -1429,15 +1725,37 @@ const ConfigModel = ({
               <CardTitle className="text-base">Register New Model</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <FormText label="Model Name" value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="eg., Custom Fraud Model v3" />
-              <FormText label="Model Endpoint URL" value={modelEndpointUrl} onChange={(e) => setModelEndpointUrl(e.target.value)} placeholder="eg., https://api.model.com/v1/score" />
-              <FormText label="Authentication Token (Optional)" value={authenticationToken} onChange={(e) => setAuthenticationToken(e.target.value)} placeholder="Enter your API key or token" />
+              <FormText
+                label="Model Name"
+                value={modelName}
+                onChange={(e) => setModelName(e.target.value)}
+                placeholder="eg., Custom Fraud Model v3"
+              />
+              <FormText
+                label="Model Endpoint URL"
+                value={modelEndpointUrl}
+                onChange={(e) => setModelEndpointUrl(e.target.value)}
+                placeholder="eg., https://api.model.com/v1/score"
+              />
+              <FormText
+                label="Authentication Token (Optional)"
+                value={authenticationToken}
+                onChange={(e) => setAuthenticationToken(e.target.value)}
+                placeholder="Enter your API key or token"
+              />
               <div className="flex gap-2 mt-2">
-                <Button onClick={createModal} disabled={isLoading || !modelName || !modelEndpointUrl}>
-                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                <Button
+                  onClick={createModal}
+                  disabled={isLoading || !modelName || !modelEndpointUrl}
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                  ) : null}
                   Connect Model
                 </Button>
-                <Button variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setShowAddForm(false)}>
+                  Cancel
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -1448,9 +1766,22 @@ const ConfigModel = ({
 };
 
 interface APIDef {
-  id: number; name: string; category: string; provider: string; domain: string;
-  endpoint: string; method: string; description: string; status: string;
-  input_params: { name: string; type: string; required: boolean; description: string; example: string }[];
+  id: number;
+  name: string;
+  category: string;
+  provider: string;
+  domain: string;
+  endpoint: string;
+  method: string;
+  description: string;
+  status: string;
+  input_params: {
+    name: string;
+    type: string;
+    required: boolean;
+    description: string;
+    example: string;
+  }[];
   output_fields: { name: string; type: string; description: string }[];
 }
 
@@ -1460,10 +1791,10 @@ const categoryColor: Record<string, string> = {
   "Credit Risk": "bg-orange-100 text-orange-700",
   "Location Verification": "bg-teal-100 text-teal-700",
   "Digital Risk": "bg-pink-100 text-pink-700",
-  "Compliance": "bg-red-100 text-red-700",
+  Compliance: "bg-red-100 text-red-700",
 };
 
-const ConfigApi = ({
+export const ConfigApi = ({
   setSelectedConfig,
 }: {
   setSelectedConfig: (config: string) => void;
@@ -1492,10 +1823,18 @@ const ConfigApi = ({
   const createAPI = () => {
     setIsLoading(true);
     api
-      .post("/external_api", { apiName, apiUrl: apiBaseUrl, apiKey, apiDocUrl: apiDocUrl || apiBaseUrl })
+      .post("/external_api", {
+        apiName,
+        apiUrl: apiBaseUrl,
+        apiKey,
+        apiDocUrl: apiDocUrl || apiBaseUrl,
+      })
       .then(() => {
         setShowAddForm(false);
-        setApiName(""); setApiBaseUrl(""); setApiKey(""); setAPIDocUrl("");
+        setApiName("");
+        setApiBaseUrl("");
+        setApiKey("");
+        setAPIDocUrl("");
         toast.success("API registered successfully");
       })
       .catch((err) => toast.error(err?.response?.data?.message || "Failed"))
@@ -1503,9 +1842,11 @@ const ConfigApi = ({
   };
 
   const domainBadge = (d: string) =>
-    d === "transaction" ? "bg-blue-100 text-blue-700"
-    : d === "merchant" ? "bg-purple-100 text-purple-700"
-    : "bg-gray-100 text-gray-700";
+    d === "transaction"
+      ? "bg-blue-100 text-blue-700"
+      : d === "merchant"
+        ? "bg-purple-100 text-purple-700"
+        : "bg-gray-100 text-gray-700";
 
   return (
     <div className="p-4 max-w-4xl mx-auto text-left">
@@ -1517,18 +1858,26 @@ const ConfigApi = ({
 
       <div className="text-2xl font-bold text-primary mb-1">Available APIs</div>
       <div className="text-sm text-gray-500 mb-6">
-        Third-party APIs for data enrichment and verification. Click an API to see its input/output schema.
+        Third-party APIs for data enrichment and verification. Click an API to
+        see its input/output schema.
       </div>
 
       {loadingApis ? (
-        <div className="text-center py-12 text-gray-400"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
+        <div className="text-center py-12 text-gray-400">
+          <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+        </div>
       ) : (
         <div className="space-y-4">
           {apis.map((a) => (
-            <Card key={a.id} className={`transition-all ${expandedApi === a.id ? "border-primary/40 shadow-md" : ""}`}>
+            <Card
+              key={a.id}
+              className={`transition-all ${expandedApi === a.id ? "border-primary/40 shadow-md" : ""}`}
+            >
               <CardHeader
                 className="cursor-pointer"
-                onClick={() => setExpandedApi(expandedApi === a.id ? null : a.id)}
+                onClick={() =>
+                  setExpandedApi(expandedApi === a.id ? null : a.id)
+                }
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -1537,24 +1886,38 @@ const ConfigApi = ({
                     </div>
                     <div>
                       <CardTitle className="text-base">{a.name}</CardTitle>
-                      <div className="text-xs text-gray-500 mt-0.5">{a.provider} • {a.description.slice(0, 70)}...</div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {a.provider} • {a.description.slice(0, 70)}...
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${categoryColor[a.category] || "bg-gray-100 text-gray-700"}`}>
+                    <span
+                      className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${categoryColor[a.category] || "bg-gray-100 text-gray-700"}`}
+                    >
                       {a.category}
                     </span>
-                    <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${domainBadge(a.domain)}`}>
-                      {a.domain === "transaction" ? "💳 Transaction" : a.domain === "merchant" ? "🏢 Merchant" : "🔄 Both"}
+                    <span
+                      className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${domainBadge(a.domain)}`}
+                    >
+                      {a.domain === "transaction"
+                        ? "💳 Transaction"
+                        : a.domain === "merchant"
+                          ? "🏢 Merchant"
+                          : "🔄 Both"}
                     </span>
-                    <span className="text-[10px] font-mono text-gray-400">{a.method}</span>
+                    <span className="text-[10px] font-mono text-gray-400">
+                      {a.method}
+                    </span>
                   </div>
                 </div>
               </CardHeader>
 
               {expandedApi === a.id && (
                 <CardContent className="pt-0">
-                  <div className="text-[10px] text-gray-400 font-mono mb-3">{a.endpoint}</div>
+                  <div className="text-[10px] text-gray-400 font-mono mb-3">
+                    {a.endpoint}
+                  </div>
 
                   {/* Input Params */}
                   <div className="mb-4">
@@ -1563,16 +1926,35 @@ const ConfigApi = ({
                     </div>
                     <div className="border border-gray-200 rounded-lg overflow-hidden">
                       <div className="grid grid-cols-[1fr_80px_50px_2fr_1fr] gap-0 px-3 py-1.5 bg-gray-50 text-[10px] font-semibold text-gray-500 border-b">
-                        <span>Parameter</span><span>Type</span><span>Req</span><span>Description</span><span>Example</span>
+                        <span>Parameter</span>
+                        <span>Type</span>
+                        <span>Req</span>
+                        <span>Description</span>
+                        <span>Example</span>
                       </div>
                       <div className="divide-y divide-gray-50">
                         {a.input_params.map((p, i) => (
-                          <div key={i} className="grid grid-cols-[1fr_80px_50px_2fr_1fr] gap-0 px-3 py-1.5 text-xs">
-                            <span className="font-mono font-medium text-primary">{p.name}</span>
+                          <div
+                            key={i}
+                            className="grid grid-cols-[1fr_80px_50px_2fr_1fr] gap-0 px-3 py-1.5 text-xs"
+                          >
+                            <span className="font-mono font-medium text-primary">
+                              {p.name}
+                            </span>
                             <span className="text-gray-400">{p.type}</span>
-                            <span>{p.required ? <span className="text-red-500">●</span> : <span className="text-gray-300">○</span>}</span>
-                            <span className="text-gray-600">{p.description}</span>
-                            <span className="text-gray-400 font-mono text-[11px] truncate">{p.example}</span>
+                            <span>
+                              {p.required ? (
+                                <span className="text-red-500">●</span>
+                              ) : (
+                                <span className="text-gray-300">○</span>
+                              )}
+                            </span>
+                            <span className="text-gray-600">
+                              {p.description}
+                            </span>
+                            <span className="text-gray-400 font-mono text-[11px] truncate">
+                              {p.example}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -1587,10 +1969,19 @@ const ConfigApi = ({
                     <div className="border border-gray-200 rounded-lg overflow-hidden">
                       <div className="divide-y divide-gray-50">
                         {a.output_fields.map((f, i) => (
-                          <div key={i} className="px-3 py-1.5 flex items-center gap-3 text-xs">
-                            <span className="font-mono font-medium text-primary w-[30%]">{f.name}</span>
-                            <span className="text-gray-400 w-[15%]">{f.type}</span>
-                            <span className="text-gray-600 flex-1">{f.description}</span>
+                          <div
+                            key={i}
+                            className="px-3 py-1.5 flex items-center gap-3 text-xs"
+                          >
+                            <span className="font-mono font-medium text-primary w-[30%]">
+                              {f.name}
+                            </span>
+                            <span className="text-gray-400 w-[15%]">
+                              {f.type}
+                            </span>
+                            <span className="text-gray-600 flex-1">
+                              {f.description}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -1606,22 +1997,56 @@ const ConfigApi = ({
       {/* Add new API */}
       <div className="mt-6">
         {!showAddForm ? (
-          <Button variant="outline" onClick={() => setShowAddForm(true)} className="w-full">
+          <Button
+            variant="outline"
+            onClick={() => setShowAddForm(true)}
+            className="w-full"
+          >
             <Plus className="w-4 h-4 mr-2" /> Register New API
           </Button>
         ) : (
           <Card>
-            <CardHeader><CardTitle className="text-base">Register New API</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">Register New API</CardTitle>
+            </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <FormText label="API Name" value={apiName} onChange={(e) => setApiName(e.target.value)} placeholder="eg., Custom Verification API" />
-              <FormText label="Base URL" value={apiBaseUrl} onChange={(e) => setApiBaseUrl(e.target.value)} placeholder="eg., https://api.provider.com/v1" />
-              <FormText label="API Key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Enter your API key" />
-              <FormText label="Documentation URL (Optional)" value={apiDocUrl} onChange={(e) => setAPIDocUrl(e.target.value)} placeholder="eg., https://docs.provider.com" />
+              <FormText
+                label="API Name"
+                value={apiName}
+                onChange={(e) => setApiName(e.target.value)}
+                placeholder="eg., Custom Verification API"
+              />
+              <FormText
+                label="Base URL"
+                value={apiBaseUrl}
+                onChange={(e) => setApiBaseUrl(e.target.value)}
+                placeholder="eg., https://api.provider.com/v1"
+              />
+              <FormText
+                label="API Key"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="Enter your API key"
+              />
+              <FormText
+                label="Documentation URL (Optional)"
+                value={apiDocUrl}
+                onChange={(e) => setAPIDocUrl(e.target.value)}
+                placeholder="eg., https://docs.provider.com"
+              />
               <div className="flex gap-2 mt-2">
-                <Button onClick={createAPI} disabled={isLoading || !apiName || !apiBaseUrl}>
-                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Connect API
+                <Button
+                  onClick={createAPI}
+                  disabled={isLoading || !apiName || !apiBaseUrl}
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                  ) : null}{" "}
+                  Connect API
                 </Button>
-                <Button variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setShowAddForm(false)}>
+                  Cancel
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -1631,7 +2056,7 @@ const ConfigApi = ({
   );
 };
 
-const ConfigAi = ({
+export const ConfigAi = ({
   setSelectedConfig,
 }: {
   setSelectedConfig: (config: string) => void;
@@ -1698,7 +2123,7 @@ const ConfigAi = ({
                 className="bg-[#f9fafb] text-sm text-[#111827] border border-[#e5e7eb] rounded-md px-2 py-1 w-fit cursor-pointer"
                 onClick={() =>
                   setRule(
-                    "Block payments if the billing country does not match the IP address country."
+                    "Block payments if the billing country does not match the IP address country.",
                   )
                 }
               >
@@ -1709,7 +2134,7 @@ const ConfigAi = ({
                 className="bg-[#f9fafb] text-sm text-[#111827] border border-[#e5e7eb] rounded-md px-2 py-1 w-fit cursor-pointer"
                 onClick={() =>
                   setRule(
-                    "Alert if a user makes more than 5 purchases within an hour."
+                    "Alert if a user makes more than 5 purchases within an hour.",
                   )
                 }
               >
@@ -1730,7 +2155,7 @@ const ConfigAi = ({
   );
 };
 
-const ConfigData = ({
+export const ConfigData = ({
   setSelectedConfig,
 }: {
   setSelectedConfig: (config: string) => void;
@@ -1790,9 +2215,21 @@ const MCP_TRANSPORT_TYPES = [
 ];
 
 interface MCPDef {
-  id: number; name: string; provider: string; transport: string; url: string;
-  domain: string; description: string; status: string;
-  tools: { name: string; description: string; input: string; output: string; enabled: boolean }[];
+  id: number;
+  name: string;
+  provider: string;
+  transport: string;
+  url: string;
+  domain: string;
+  description: string;
+  status: string;
+  tools: {
+    name: string;
+    description: string;
+    input: string;
+    output: string;
+    enabled: boolean;
+  }[];
 }
 
 const transportBadge: Record<string, string> = {
@@ -1801,7 +2238,7 @@ const transportBadge: Record<string, string> = {
   Stdio: "bg-gray-100 text-gray-700",
 };
 
-const ConfigMCP = ({
+export const ConfigMCP = ({
   setSelectedConfig,
 }: {
   setSelectedConfig: (config: string) => void;
@@ -1838,7 +2275,10 @@ const ConfigMCP = ({
       })
       .then(() => {
         setShowAddForm(false);
-        setServerName(""); setServerUrl(""); setTransportType(""); setAuthToken("");
+        setServerName("");
+        setServerUrl("");
+        setTransportType("");
+        setAuthToken("");
         toast.success("MCP Server registered successfully");
       })
       .catch((err) => toast.error(err?.response?.data?.message || "Failed"))
@@ -1846,9 +2286,11 @@ const ConfigMCP = ({
   };
 
   const domainBadge = (d: string) =>
-    d === "transaction" ? "bg-blue-100 text-blue-700"
-    : d === "merchant" ? "bg-purple-100 text-purple-700"
-    : "bg-gray-100 text-gray-700";
+    d === "transaction"
+      ? "bg-blue-100 text-blue-700"
+      : d === "merchant"
+        ? "bg-purple-100 text-purple-700"
+        : "bg-gray-100 text-gray-700";
 
   return (
     <div className="p-4 max-w-4xl mx-auto text-left">
@@ -1858,20 +2300,31 @@ const ConfigMCP = ({
         </Button>
       </div>
 
-      <div className="text-2xl font-bold text-primary mb-1">Available MCP Servers</div>
+      <div className="text-2xl font-bold text-primary mb-1">
+        Available MCP Servers
+      </div>
       <div className="text-sm text-gray-500 mb-6">
-        MCP servers expose tools for fraud detection — web search, sanctions screening, document verification, and more. Click a server to see its tools.
+        MCP servers expose tools for fraud detection — web search, sanctions
+        screening, document verification, and more. Click a server to see its
+        tools.
       </div>
 
       {loadingMcp ? (
-        <div className="text-center py-12 text-gray-400"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
+        <div className="text-center py-12 text-gray-400">
+          <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+        </div>
       ) : (
         <div className="space-y-4">
           {mcpServers.map((m) => (
-            <Card key={m.id} className={`transition-all ${expandedMcp === m.id ? "border-primary/40 shadow-md" : ""}`}>
+            <Card
+              key={m.id}
+              className={`transition-all ${expandedMcp === m.id ? "border-primary/40 shadow-md" : ""}`}
+            >
               <CardHeader
                 className="cursor-pointer"
-                onClick={() => setExpandedMcp(expandedMcp === m.id ? null : m.id)}
+                onClick={() =>
+                  setExpandedMcp(expandedMcp === m.id ? null : m.id)
+                }
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -1880,18 +2333,29 @@ const ConfigMCP = ({
                     </div>
                     <div>
                       <CardTitle className="text-base">{m.name}</CardTitle>
-                      <div className="text-xs text-gray-500 mt-0.5">{m.provider} • {m.description.slice(0, 70)}...</div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {m.provider} • {m.description.slice(0, 70)}...
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${transportBadge[m.transport] || "bg-gray-100 text-gray-700"}`}>
+                    <span
+                      className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${transportBadge[m.transport] || "bg-gray-100 text-gray-700"}`}
+                    >
                       {m.transport}
                     </span>
-                    <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${domainBadge(m.domain)}`}>
-                      {m.domain === "transaction" ? "💳 Transaction" : m.domain === "merchant" ? "🏢 Merchant" : "🔄 Both"}
+                    <span
+                      className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${domainBadge(m.domain)}`}
+                    >
+                      {m.domain === "transaction"
+                        ? "💳 Transaction"
+                        : m.domain === "merchant"
+                          ? "🏢 Merchant"
+                          : "🔄 Both"}
                     </span>
                     <span className="text-[10px] text-green-600 font-medium bg-green-50 rounded-full px-2 py-0.5">
-                      {m.tools.filter((t) => t.enabled).length}/{m.tools.length} tools active
+                      {m.tools.filter((t) => t.enabled).length}/{m.tools.length}{" "}
+                      tools active
                     </span>
                   </div>
                 </div>
@@ -1899,32 +2363,53 @@ const ConfigMCP = ({
 
               {expandedMcp === m.id && (
                 <CardContent className="pt-0">
-                  <div className="text-[10px] text-gray-400 font-mono mb-3">{m.url}</div>
+                  <div className="text-[10px] text-gray-400 font-mono mb-3">
+                    {m.url}
+                  </div>
 
                   <div className="text-sm font-semibold text-gray-700 mb-2">
                     Available Tools ({m.tools.length})
                   </div>
                   <div className="space-y-2">
                     {m.tools.map((tool) => (
-                      <div key={tool.name} className={`rounded-lg border p-3 ${tool.enabled ? "border-green-200 bg-green-50/30" : "border-gray-200 bg-gray-50/50 opacity-60"}`}>
+                      <div
+                        key={tool.name}
+                        className={`rounded-lg border p-3 ${tool.enabled ? "border-green-200 bg-green-50/30" : "border-gray-200 bg-gray-50/50 opacity-60"}`}
+                      >
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-2">
-                            <div className={`w-2 h-2 rounded-full ${tool.enabled ? "bg-green-500" : "bg-gray-300"}`} />
-                            <span className="text-sm font-mono font-semibold text-primary">{tool.name}</span>
+                            <div
+                              className={`w-2 h-2 rounded-full ${tool.enabled ? "bg-green-500" : "bg-gray-300"}`}
+                            />
+                            <span className="text-sm font-mono font-semibold text-primary">
+                              {tool.name}
+                            </span>
                           </div>
-                          <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${tool.enabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                          <span
+                            className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${tool.enabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}
+                          >
                             {tool.enabled ? "Active" : "Inactive"}
                           </span>
                         </div>
-                        <div className="text-xs text-gray-600 mb-2">{tool.description}</div>
+                        <div className="text-xs text-gray-600 mb-2">
+                          {tool.description}
+                        </div>
                         <div className="grid grid-cols-2 gap-2 text-[11px]">
                           <div>
-                            <span className="text-gray-400 font-medium">Input: </span>
-                            <span className="text-gray-600 font-mono">{tool.input}</span>
+                            <span className="text-gray-400 font-medium">
+                              Input:{" "}
+                            </span>
+                            <span className="text-gray-600 font-mono">
+                              {tool.input}
+                            </span>
                           </div>
                           <div>
-                            <span className="text-gray-400 font-medium">Output: </span>
-                            <span className="text-gray-600 font-mono">{tool.output}</span>
+                            <span className="text-gray-400 font-medium">
+                              Output:{" "}
+                            </span>
+                            <span className="text-gray-600 font-mono">
+                              {tool.output}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1940,30 +2425,69 @@ const ConfigMCP = ({
       {/* Add new MCP server */}
       <div className="mt-6">
         {!showAddForm ? (
-          <Button variant="outline" onClick={() => setShowAddForm(true)} className="w-full">
+          <Button
+            variant="outline"
+            onClick={() => setShowAddForm(true)}
+            className="w-full"
+          >
             <Plus className="w-4 h-4 mr-2" /> Register New MCP Server
           </Button>
         ) : (
           <Card>
-            <CardHeader><CardTitle className="text-base">Register New MCP Server</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Register New MCP Server
+              </CardTitle>
+            </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <FormText label="Server Name" value={serverName} onChange={(e) => setServerName(e.target.value)} placeholder="eg., Custom Compliance MCP" />
-              <FormText label="Server URL" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="eg., https://mcp.provider.com/sse" />
+              <FormText
+                label="Server Name"
+                value={serverName}
+                onChange={(e) => setServerName(e.target.value)}
+                placeholder="eg., Custom Compliance MCP"
+              />
+              <FormText
+                label="Server URL"
+                value={serverUrl}
+                onChange={(e) => setServerUrl(e.target.value)}
+                placeholder="eg., https://mcp.provider.com/sse"
+              />
               <div className="flex flex-col gap-1">
-                <div className="text-sm text-[#0a0a0a] font-medium">Transport Type</div>
+                <div className="text-sm text-[#0a0a0a] font-medium">
+                  Transport Type
+                </div>
                 <Select value={transportType} onValueChange={setTransportType}>
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Select Transport" /></SelectTrigger>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Transport" />
+                  </SelectTrigger>
                   <SelectContent>
-                    {MCP_TRANSPORT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.name}</SelectItem>)}
+                    {MCP_TRANSPORT_TYPES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-              <FormText label="Auth Token (Optional)" value={authToken} onChange={(e) => setAuthToken(e.target.value)} placeholder="Bearer token or API key" />
+              <FormText
+                label="Auth Token (Optional)"
+                value={authToken}
+                onChange={(e) => setAuthToken(e.target.value)}
+                placeholder="Bearer token or API key"
+              />
               <div className="flex gap-2 mt-2">
-                <Button onClick={handleSave} disabled={isLoading || !serverName || !serverUrl}>
-                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Register Server
+                <Button
+                  onClick={handleSave}
+                  disabled={isLoading || !serverName || !serverUrl}
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                  ) : null}{" "}
+                  Register Server
                 </Button>
-                <Button variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setShowAddForm(false)}>
+                  Cancel
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -1973,8 +2497,7 @@ const ConfigMCP = ({
   );
 };
 
-interface FormSelectProps
-  extends React.SelectHTMLAttributes<HTMLSelectElement> {
+interface FormSelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   label: string;
 }
 
@@ -1983,8 +2506,7 @@ interface FormTextProps extends React.InputHTMLAttributes<HTMLInputElement> {
   placeholder: string;
 }
 
-interface FormTextareaProps
-  extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface FormTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string;
   placeholder: string;
 }
@@ -2066,16 +2588,19 @@ const MERCHANT_COLUMNS = [
   { name: "reputation_score", type: "number" },
 ];
 
-const DOMAIN_CONFIG: Record<RuleDomain, {
-  label: string;
-  icon: string;
-  description: string;
-  columns: { name: string; type: string }[];
-  aggregationKey: string;
-  models: string[];
-  apis: string[];
-  mcpTools: string[];
-}> = {
+const DOMAIN_CONFIG: Record<
+  RuleDomain,
+  {
+    label: string;
+    icon: string;
+    description: string;
+    columns: { name: string; type: string }[];
+    aggregationKey: string;
+    models: string[];
+    apis: string[];
+    mcpTools: string[];
+  }
+> = {
   transaction: {
     label: "Credit Card Transaction",
     icon: "💳",
@@ -2288,7 +2813,7 @@ export const toLogicTree = (groups: RuleParams[]): MaybeNode => {
   let acc = combine(
     built[0]!,
     built[1]!,
-    normalizeOp(groups[0]?.nextCondition) ?? "AND"
+    normalizeOp(groups[0]?.nextCondition) ?? "AND",
   );
 
   // Với mỗi i >= 1, ghép acc với (i+1) theo nextCondition của phần tử i
@@ -2314,18 +2839,32 @@ const CONVERTCONDITION = {
 function collectTypes(params: any): Set<string> {
   const types = new Set<string>();
   if (!params) return types;
-  if (Array.isArray(params)) { params.forEach((p) => collectTypes(p).forEach((t) => types.add(t))); return types; }
-  if (params.AND) { (params.AND as any[]).forEach((c) => collectTypes(c).forEach((t) => types.add(t))); }
-  if (params.OR) { (params.OR as any[]).forEach((c) => collectTypes(c).forEach((t) => types.add(t))); }
+  if (Array.isArray(params)) {
+    params.forEach((p) => collectTypes(p).forEach((t) => types.add(t)));
+    return types;
+  }
+  if (params.AND) {
+    (params.AND as any[]).forEach((c) =>
+      collectTypes(c).forEach((t) => types.add(t)),
+    );
+  }
+  if (params.OR) {
+    (params.OR as any[]).forEach((c) =>
+      collectTypes(c).forEach((t) => types.add(t)),
+    );
+  }
   if (params.type) types.add(params.type);
   return types;
 }
 
 function countConditions(params: any): number {
   if (!params) return 0;
-  if (Array.isArray(params)) return params.reduce((n, p) => n + countConditions(p), 0);
-  if (params.AND) return (params.AND as any[]).reduce((n, c) => n + countConditions(c), 0);
-  if (params.OR) return (params.OR as any[]).reduce((n, c) => n + countConditions(c), 0);
+  if (Array.isArray(params))
+    return params.reduce((n, p) => n + countConditions(p), 0);
+  if (params.AND)
+    return (params.AND as any[]).reduce((n, c) => n + countConditions(c), 0);
+  if (params.OR)
+    return (params.OR as any[]).reduce((n, c) => n + countConditions(c), 0);
   if (params.field) return 1;
   return 0;
 }
@@ -2367,19 +2906,30 @@ const RuleList = ({
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>Existing Rules ({rules.length})</CardTitle>
-            <CardDescription>Click a rule to view its logic tree. Rules are evaluated in order.</CardDescription>
+            <CardDescription>
+              Click a rule to view its logic tree. Rules are evaluated in order.
+            </CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="pt-0">
         {loading ? (
-          <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
+          <div className="flex justify-center py-8">
+            <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+          </div>
         ) : rules.length === 0 ? (
-          <div className="text-center py-8 text-sm text-gray-400">No rules found</div>
+          <div className="text-center py-8 text-sm text-gray-400">
+            No rules found
+          </div>
         ) : (
           <div className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="grid grid-cols-[40px_1fr_200px_80px_60px_40px] gap-0 px-4 py-2 bg-gray-50 text-[11px] font-semibold text-gray-500 border-b">
-              <span>#</span><span>Rule Name</span><span>Sources</span><span>Conditions</span><span>ML</span><span></span>
+              <span>#</span>
+              <span>Rule Name</span>
+              <span>Sources</span>
+              <span>Conditions</span>
+              <span>ML</span>
+              <span></span>
             </div>
             <div className="divide-y divide-gray-100">
               {rules.map((rule, idx) => {
@@ -2394,30 +2944,54 @@ const RuleList = ({
                       }`}
                       onClick={() => setExpanded(isOpen ? null : rule.id)}
                     >
-                      <span className="text-xs text-gray-400 font-mono">{idx + 1}</span>
+                      <span className="text-xs text-gray-400 font-mono">
+                        {idx + 1}
+                      </span>
                       <div>
-                        <div className="font-medium text-gray-900">{rule.decisionFunctionName}</div>
+                        <div className="font-medium text-gray-900">
+                          {rule.decisionFunctionName}
+                        </div>
                         <div className="text-[10px] text-gray-400 mt-0.5">
-                          Key: {rule.aggregationField?.field} = {rule.aggregationField?.value}
+                          Key: {rule.aggregationField?.field} ={" "}
+                          {rule.aggregationField?.value}
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {[...types].map((t) => {
-                          const badge = TYPE_BADGE[t] || { label: t, cls: "bg-gray-100 text-gray-600" };
+                          const badge = TYPE_BADGE[t] || {
+                            label: t,
+                            cls: "bg-gray-100 text-gray-600",
+                          };
                           return (
-                            <span key={t} className={`text-[9px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}>
+                            <span
+                              key={t}
+                              className={`text-[9px] font-semibold rounded-full px-2 py-0.5 ${badge.cls}`}
+                            >
                               {badge.label}
                             </span>
                           );
                         })}
                       </div>
-                      <span className="text-xs text-gray-500">{condCount} condition{condCount !== 1 ? "s" : ""}</span>
-                      <span>{rule.isUseMlScore ? <span className="text-[10px] bg-purple-100 text-purple-700 rounded-full px-2 py-0.5 font-semibold">Yes</span> : <span className="text-[10px] text-gray-300">—</span>}</span>
+                      <span className="text-xs text-gray-500">
+                        {condCount} condition{condCount !== 1 ? "s" : ""}
+                      </span>
+                      <span>
+                        {rule.isUseMlScore ? (
+                          <span className="text-[10px] bg-purple-100 text-purple-700 rounded-full px-2 py-0.5 font-semibold">
+                            Yes
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-gray-300">—</span>
+                        )}
+                      </span>
                       <Button
                         variant="ghost"
                         size="sm"
                         className="h-7 w-7 p-0"
-                        onClick={(e) => { e.stopPropagation(); handleDelete(rule.id); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(rule.id);
+                        }}
                       >
                         <Trash className="w-3.5 h-3.5 text-gray-400 hover:text-red-500" />
                       </Button>
@@ -2448,7 +3022,7 @@ const isBranch = (node: LogicNode): node is LogicBranch =>
   !("field" in (node as any));
 
 const getOpAndChildren = (
-  branch: LogicBranch
+  branch: LogicBranch,
 ): { op: LogicOp; children: LogicNode[] } => {
   const key = (Object.keys(branch)[0] as LogicOp) || "AND";
   const children = (branch as any)[key] as LogicNode[];
